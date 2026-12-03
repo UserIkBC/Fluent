@@ -460,37 +460,101 @@ addRoute('set', renderSet, 'mine', 'Marcas');
 
 
 /* ---------- captura rápida (botón +) ---------- */
-function openQuickAdd() {
-  let favOn = false, dirty = false; const selLists = [];
+function openQuickAdd(pref) {
+  let favOn = false, dirty = false, defVal = '', autoFor = ''; const selLists = [];
   $('#backdrop').addEventListener('click', () => { if (dirty) setTimeout(refreshMine, 300); }, { once: true });
   openSheet(`
     <h3>Guardar palabra</h3>
     <input class="input" id="qTerm" placeholder="Palabra, expresión o frase en inglés" autocapitalize="off" autocomplete="off" spellcheck="false">
-    <input class="input" id="qEs" placeholder="Significado en español (opcional)" autocomplete="off" style="margin-top:8px">
+    <input class="input" id="qEs" placeholder="Significado en español (se busca solo)" autocomplete="off" style="margin-top:8px">
+    <div id="qSmart"></div>
     <textarea class="textarea" id="qEx" style="min-height:56px;margin-top:8px" placeholder="Frase donde la oíste o leíste (opcional)"></textarea>
     <div class="row wrap" style="gap:6px;margin-top:10px"><button class="chip" id="qFav" type="button">★ Favorita</button>${LISTS.map(L => `<button class="chip" data-ql="${esc(L.id)}" type="button">${esc(L.name)}</button>`).join('')}</div>
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn grow" id="qMore" type="button">Más campos</button><button class="btn grow" id="qAgain" type="button">Guardar y otra</button><button class="btn primary grow" id="qSave" type="button">Guardar</button></div>`, () => {
-    setTimeout(() => $('#qTerm') && $('#qTerm').focus(), 250);
+    const look = async force => {
+      const t = $('#qTerm').value.trim(); if (!t || (!force && autoFor === norm(t))) return; autoFor = norm(t);
+      const lib = LIB.find(x => norm(x.term) === norm(t));
+      if (lib) { if (!$('#qEs').value) $('#qEs').value = lib.es || ''; if (!$('#qEx').value) $('#qEx').value = lib.ex || ''; defVal = lib.def || ''; }
+      const keepEs = $('#qEs').value.trim(); const ctx = $('#qEx').value.trim();
+      $('#qSmart').innerHTML = '<div class="meta" style="margin-top:6px">Buscando el significado' + (ctx ? ' según tu frase' : '') + '…</div>';
+      let r = null; try { r = await smartLookup(t, ctx); } catch (e) { r = null; }
+      const tf = $('#qTerm'); if (!tf || !$('#qEs') || !$('#qSmart') || norm(tf.value) !== norm(t)) return;
+      if (!r || !r.best) { $('#qSmart').innerHTML = ''; if (!lib) toast('Sin conexión con el traductor. Puedes guardarla igual'); return; }
+      if (!keepEs) $('#qEs').value = r.best;
+      if (r.def && !defVal) defVal = r.def;
+      $('#qSmart').innerHTML = smartBoxHTML(r, $('#qEs').value);
+      $('#qSmart').onclick = e => { const c = e.target.closest('[data-tr]'); if (c) { $('#qEs').value = c.dataset.tr; $$('.trchip', $('#qSmart')).forEach(x => x.classList.toggle('on', x === c)); } };
+    };
+    if (pref) { $('#qTerm').value = pref.term || ''; $('#qEx').value = pref.ex || ''; if (pref.term) look(true); }
+    else setTimeout(() => $('#qTerm') && $('#qTerm').focus(), 250);
+    $('#qTerm').addEventListener('change', () => look(false));
+    $('#qEx').addEventListener('change', () => { if ($('#qTerm').value.trim()) look(true); });
     $('#qFav').onclick = e => { favOn = !favOn; e.currentTarget.classList.toggle('active', favOn); };
     $$('[data-ql]').forEach(b => b.onclick = () => { const id = b.dataset.ql, i = selLists.indexOf(id); if (i >= 0) selLists.splice(i, 1); else selLists.push(id); b.classList.toggle('active', i < 0); });
     const save = keepOpen => {
       const term = $('#qTerm').value.trim(); if (!term) { toast('Escribe la palabra'); return; }
       if (NOTES.some(x => norm(x.term) === norm(term))) { toast('Ya la tienes en tu cuaderno'); return; }
       const id = uid();
-      NOTES.unshift({ id, term, cat: 'word', es: $('#qEs').value.trim(), def: '', ex: $('#qEx').value.trim(), exs: '', syn: '', ant: '', pron: '', note: '', src: '', srcId: '', created: Date.now(), srs: newSrs() });
+      NOTES.unshift({ id, term, cat: 'word', es: $('#qEs').value.trim(), def: defVal, ex: $('#qEx').value.trim(), exs: '', syn: '', ant: '', pron: '', note: '', src: '', srcId: '', created: Date.now(), srs: newSrs() });
       saveNotes(); bump('saved');
       if (favOn) setMark(id, { fav: true });
       selLists.forEach(lid => toggleInList(lid, id));
       if (typeof PHR_INDEX !== 'undefined') PHR_INDEX = null;
       if (keepOpen) {
         dirty = true; favOn = false; $('#qFav').classList.remove('active'); selLists.length = 0; $$('[data-ql]').forEach(x => x.classList.remove('active'));
-        $('#qTerm').value = ''; $('#qEs').value = ''; $('#qEx').value = ''; $('#qTerm').focus(); toast('Guardada. Siguiente');
+        $('#qTerm').value = ''; $('#qEs').value = ''; $('#qEx').value = ''; $('#qSmart').innerHTML = ''; defVal = ''; autoFor = ''; $('#qTerm').focus(); toast('Guardada. Siguiente');
       } else { closeSheet(); toast('Guardada en tu cuaderno'); setTimeout(refreshMine, 60); }
     };
     $('#qSave').onclick = () => save(false);
     $('#qAgain').onclick = () => save(true);
-    $('#qTerm').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#qEs').focus(); } });
-    $('#qMore').onclick = () => { const d = { term: $('#qTerm').value.trim(), es: $('#qEs').value.trim(), ex: $('#qEx').value.trim() }; closeSheet(); setTimeout(() => openNoteEditor(d), 320); };
+    $('#qTerm').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); look(false); $('#qEs').focus(); } });
+    $('#qMore').onclick = () => { const d = { term: $('#qTerm').value.trim(), es: $('#qEs').value.trim(), ex: $('#qEx').value.trim(), def: defVal }; closeSheet(); setTimeout(() => openNoteEditor(d), 320); };
   });
 }
 window.addEventListener('DOMContentLoaded', () => { const f = $('#fab'); if (f) { f.innerHTML = IC.plus; f.onclick = () => openQuickAdd(); } });
+
+
+/* ---------- guardar cualquier palabra de cualquier texto ----------
+   Selecciona una palabra o expresión (mantén pulsado) y aparece «Guardar».
+   Funciona en lecturas, ejercicios de Linguaskill, gramática, repasos… */
+(function () {
+  let btn = null, timer = null, cur = null;
+  const hide = () => { if (btn) btn.classList.remove('show'); cur = null; };
+  const sentenceOf = (range, term) => {
+    let el = range.commonAncestorContainer; if (el.nodeType === 3) el = el.parentElement;
+    while (el && el !== document.body && !/^(P|LI|DIV|TD|BLOCKQUOTE|H1|H2|H3|ARTICLE|SECTION)$/.test(el.tagName)) el = el.parentElement;
+    let txt = (el && el.innerText || '').replace(/\s+/g, ' ').trim();
+    if (!txt || txt.length > 1500) return '';
+    const low = term.toLowerCase();
+    const found = splitSentences(txt).find(x => x.s.toLowerCase().includes(low));
+    const out = found ? found.s : '';
+    return out.split(/\s+/).length >= 4 && out.length <= 300 ? out : '';
+  };
+  const check = () => {
+    const sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return hide();
+    const term = sel.toString().replace(/\s+/g, ' ').trim();
+    if (term.length < 2 || term.length > 60 || term.split(' ').length > 6 || /[0-9]{4,}/.test(term)) return hide();
+    const range = sel.getRangeAt(0);
+    let n = range.commonAncestorContainer; if (n.nodeType === 3) n = n.parentElement;
+    if (!n || !n.closest || !n.closest('#view') || n.closest('input,textarea,select,#sheet,.tabbar,.fab')) return hide();
+    const r = range.getBoundingClientRect(); if (!r || (!r.width && !r.height) || r.bottom < 0 || r.top > window.innerHeight - 90) return hide();
+    if (!btn) {
+      btn = document.createElement('button'); btn.className = 'selbtn'; btn.type = 'button';
+      btn.addEventListener('pointerdown', e => e.preventDefault());
+      btn.addEventListener('click', e => {
+        e.preventDefault(); if (!cur) return;
+        const t = cur; hide(); window.getSelection().removeAllRanges(); openQuickAdd(t);
+      });
+      document.body.appendChild(btn);
+    }
+    cur = { term, ex: sentenceOf(range, term) };
+    btn.textContent = '＋ Guardar «' + (term.length > 22 ? term.slice(0, 20) + '…' : term) + '»';
+    const bw = 220; const left = Math.min(Math.max(8, r.left + r.width / 2 - bw / 2), window.innerWidth - bw - 8);
+    const top = r.top > 70 ? r.top - 54 : r.bottom + 12;
+    btn.style.left = left + 'px'; btn.style.top = top + 'px'; btn.style.width = bw + 'px';
+    btn.classList.add('show');
+  };
+  document.addEventListener('selectionchange', () => { clearTimeout(timer); timer = setTimeout(check, 220); });
+  window.addEventListener('hashchange', hide);
+  window.addEventListener('scroll', () => { if (btn && btn.classList.contains('show')) hide(); }, { passive: true });
+})();

@@ -36,3 +36,9 @@ VERSION 10.0 · Repasos exigentes y Cuaderno
 - La pestaña Mío pasa a ser Cuaderno, con Favoritas, Palabras, Listas, Notas y Marcas.
 - Botón + en las pestañas principales para guardar una palabra en 2 segundos (con favorita y lista).
 - Filtro «Sin traducción» en Palabras para completar las que guardaste rápido.
+
+VERSION 10.1 · Empezar de nuevo y guardar cualquier palabra
+- reset.js: Ajustes > Mis datos > «Empezar de nuevo». Borra a tu elección el progreso de repasos, las lecturas y estadísticas, y Linguaskill y gramática.
+  Conserva tus fichas, favoritas y listas. Pide escribir EMPEZAR y descarga antes una copia de seguridad. También se aplica a la cuenta en internet.
+- Selecciona (mantén pulsado) cualquier palabra o expresión en cualquier pantalla, incluidos los ejercicios de Linguaskill, y aparece «Guardar».
+  Se abre el panel con la frase como ejemplo y el significado se busca solo. Lo que guardas entra en el Cuaderno y en tus repasos.

@@ -176,6 +176,7 @@ function renderSettings() {
     <div class="card set-group">
       <p class="muted" style="font-size:14px">Con cuenta, todo se guarda solo en internet. Sin cuenta, se guarda en este dispositivo; haz una copia de vez en cuando.</p>
       <div class="row wrap"><button class="btn grow" id="exp">Exportar copia</button><label class="btn grow" for="imp">Importar copia</label><input type="file" id="imp" accept="application/json,.json" class="hidden"></div>
+      <div class="row wrap" style="margin-top:8px"><button class="btn grow" id="rsOpen">Empezar de nuevo…</button></div>
       <div class="row wrap" style="margin-top:8px"><button class="btn grow" id="expCsv">Exportar mis palabras (CSV)</button><button class="btn danger grow" id="wipe">Borrar todo</button></div>
     </div>
     <p class="meta" style="text-align:center;margin:18px 0">Fluent ${VERSION} · ${fmtNum(allTexts().filter(t => t.src === 'orig').length)} textos · ${(window.BOOKS || []).length} novelas · ${fmtNum(LIB.length)} entradas · ${(window.GRAMMAR || []).length} lecciones</p>`;
@@ -200,7 +201,7 @@ function renderSettings() {
   bind('#sAuto', v => { S.autoplay = v; }); bind('#sVoice', v => { S.voice = v; });
   bind('#sRate', v => { S.rate = +v; $('#sRateV').textContent = v; }, 'input');
   $('#sTest').onclick = () => TTS.speak('Hi ' + (S.name || 'there') + '! This is how I sound. Shall we read something interesting today?');
-  $('#exp').onclick = exportBackup; $('#expCsv').onclick = exportCSV; $('#imp').onchange = importBackup;
+  $('#rsOpen').onclick = openResetSheet; $('#exp').onclick = exportBackup; $('#expCsv').onclick = exportCSV; $('#imp').onchange = importBackup;
   $('#wipe').onclick = () => { if (confirm('¿Seguro que quieres borrar TODO de este dispositivo? Si tienes cuenta, tus datos siguen guardados en internet.') && confirm('Última confirmación. ¿Lo borro todo?')) { Object.keys(localStorage).filter(k => k.startsWith('fl_')).forEach(k => localStorage.removeItem(k)); if (window.firebase && typeof SYNC !== 'undefined' && SYNC.user) firebase.auth().signOut(); location.hash = ''; location.reload(); } };
 }
 function download(name, text, type) { const blob = new Blob([text], { type }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
@@ -218,7 +219,9 @@ function importBackup(e) {
       const d = JSON.parse(rd.result); if (d.app !== 'fluent') throw 0;
       if (!confirm('¿Combinar la copia con tus datos actuales? No se pierde nada de lo que ya tienes.')) return;
       const R = {}; SYNC_KEYS.forEach(k => { R[k] = d[k]; });
-      applyState(merge(snapshot(), R)); route(); toast('Copia importada'); renderStreak();
+      const hadReset = Object.keys(RESETS || {}).length; R.resets = {}; const Ls = snapshot(); Ls.resets = {};
+      const st = merge(Ls, R); const now = Date.now(); st.resets = hadReset ? { learn: now, words: now, stats: now, reads: now, ls: now, gprog: now } : {};
+      applyState(st); if (hadReset && SYNC.user) { SYNC.dirty = true; syncNow(); } route(); toast('Copia importada'); renderStreak();
     } catch (err) { toast('El archivo no es una copia válida de Fluent'); }
   };
   rd.readAsText(f);

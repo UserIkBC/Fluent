@@ -732,3 +732,5 @@ mark.clue sup{font:700 11px var(--ui);color:var(--on-accent);background:var(--ac
 .fab{display:none;position:fixed;right:18px;bottom:calc(10px + var(--safe-bottom) + 64px + 14px);width:54px;height:54px;border-radius:50%;border:none;background:var(--accent);color:#fff;z-index:29;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.28)}
 .fab svg{width:26px;height:26px}
 body.root .fab{display:grid}
+.selbtn{position:fixed;z-index:45;display:none;height:42px;border:none;border-radius:21px;background:var(--ink);color:var(--bg);font:600 14.5px var(--ui);padding:0 14px;box-shadow:0 6px 18px rgba(0,0,0,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.selbtn.show{display:block}

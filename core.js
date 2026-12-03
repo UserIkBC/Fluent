@@ -52,6 +52,7 @@ let HISTORY = store.get('history', []);
 let STATS = store.get('stats', {});
 let LEARN = store.get('learn', {});
 let GPROG = store.get('gprog', {});
+let RESETS = store.get('resets', {});   // cuándo empezaste de nuevo cada parte (para que el borrado también se aplique en internet)
 const saveSettings = () => { S._upd = Date.now(); store.set('settings', S); };
 const saveNotes = () => { store.set('notes', NOTES); POOL = []; updateBadge(); };
 const saveStats = () => store.set('stats', STATS);
