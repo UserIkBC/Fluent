@@ -208,6 +208,7 @@ function renderWords() {
     <div class="h1">Palabras</div>
     <div class="card revhero"><div class="top"><span class="tile big" style="--tc:var(--t-blue)">${ICF.cards}</span><div class="grow"><b>${due ? due + (due === 1 ? ' tarjeta para hoy' : ' tarjetas para hoy') : 'Repaso al día'}</b><span>${due ? 'Unos ' + Math.max(1, Math.ceil(due / 4)) + ' minutos, con la frase donde las viste' : 'Puedes hacer un repaso extra cuando quieras'}</span></div></div>
       <a class="btn ${due ? 'primary' : ''}" href="#ex/review">${due ? 'Empezar repaso' : 'Hacer un repaso extra'}</a>
+      <a class="btn" href="#revset">Ajustes de repaso · ${({ soft: 'Suave', normal: 'Normal', hard: 'Exigente', extreme: 'Sin piedad' })[S.revDifficulty] || 'Normal'}</a>
       <div class="alt"><a href="#learn/new">${left ? 'Aprender ' + left + (left === 1 ? ' palabra nueva' : ' palabras nuevas') : 'Aprender cinco palabras más'}</a></div></div>
     <div class="card build">
       <div class="bt">Practicar</div>

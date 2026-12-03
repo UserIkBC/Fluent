@@ -10,7 +10,7 @@ const _route = route;
 function todayPicks() {
   const k = 'picks:' + dayKey();
   let p = store.get('picks2', {});
-  if (p.d === dayKey() && p.read && origById(p.read) && origById(p.listen)) return p;
+  if (p.d === dayKey() && p.read && origById(p.read)) return p;
   const all = allTexts().filter(t => t.src === 'orig');
   const unread = all.filter(t => !(READS[t.id] && READS[t.id].done));
   const pool = unread.length > 4 ? unread : all;
@@ -18,8 +18,7 @@ function todayPicks() {
   const partDone = t => { const prev = t.chapter > 1 ? allTexts().find(x => x.series === t.series && x.chapter === t.chapter - 1) : null; return !prev || (READS[prev.id] && READS[prev.id].done); };
   const nextParts = unread.filter(t => t.chapter > 1 && partDone(t));
   const reads = nextParts.slice(0, 1).concat(recommend(pool.filter(t => (t.chapter || 1) === 1 && wordCount(t.body) >= 250), 3)).slice(0, 3);
-  const listens = recommend(pool.filter(t => !reads.includes(t) && wordCount(t.body) < 1100 && t.kind !== 'Mensajes'), 3);
-  p = { d: dayKey(), read: (reads[0] || pool[0] || {}).id, read2: (reads[1] || {}).id, listen: (listens[0] || pool[1] || {}).id };
+  p = { d: dayKey(), read: (reads[0] || pool[0] || {}).id, read2: (reads[1] || {}).id };
   store.set('picks2', p);
   return p;
 }
@@ -30,14 +29,12 @@ function sessionSteps() {
   const tr = id => { const x = id && origById(id); return x ? x.title : ''; };
   const steps = [
     { k: 'rev', ic: 'cards', t: 'Repasar tarjetas', d: due ? due + (due === 1 ? ' pendiente' : ' pendientes') : 'Al día, puedes hacer uno extra', href: '#ex/review', done: !due || (t.rev || 0) >= 60, min: Math.min(15, Math.ceil(due / 4)) },
-    { k: 'read', ic: 'book', t: 'Lectura del día', d: tr(p.read), href: '#r/' + p.read, done: rd(p.read), min: p.read && origById(p.read) ? readMin(origById(p.read).body) : 20 },
-    { k: 'listen', ic: 'ear', t: 'Escuchar sin texto', d: tr(p.listen), href: '#r/' + p.listen, mode: 'hide', done: rd(p.listen) || (t.lsec || 0) >= (long ? 900 : 420), min: 10 }
+    { k: 'read', ic: 'book', t: 'Lectura del día', d: tr(p.read), href: '#r/' + p.read, done: rd(p.read), min: p.read && origById(p.read) ? readMin(origById(p.read).body) : 20 }
   ];
   if (long) {
     steps.push({ k: 'new', ic: 'spark', t: 'Aprender palabras nuevas', d: S.newPerDay + ' de la biblioteca, en cinco pasos', href: '#learn/new', done: (t.newLib || 0) >= S.newPerDay, min: 8 });
     steps.push(S.guardianKey ? { k: 'real', ic: 'news', t: 'Leer el Guardian', d: 'Un artículo de hoy sobre tus temas', href: '#guardian/' + dailyPick(['opinion', 'longread', 'features', 'law', 'world', 'business', 'culture', 'sport', 'science'], 'gs'), done: Object.keys(READS).some(k => k.startsWith('g:') && READS[k].done && READS[k].upd > new Date().setHours(0, 0, 0, 0)), min: 15 }
       : { k: 'real', ic: 'book', t: 'Segunda lectura', d: tr(p.read2) || 'Un capítulo de novela o un artículo de Wikipedia', href: p.read2 ? '#r/' + p.read2 : '#books', done: rd(p.read2) || (t.art || 0) >= 3, min: 15 });
-    steps.push({ k: 'pod', ic: 'podcast', t: 'Escuchar un podcast', d: 'Nativos hablando de verdad, sin texto', href: '#podcasts', done: (t.lsec || 0) >= 1800, min: 15 });
   }
   steps.push({ k: 'ex', ic: 'gap', t: 'Practicar', d: 'Huecos con frases de lo que has leído', href: '#ex/gap', done: (t.ex || 0) >= 10, min: 5 });
   return steps;
@@ -156,6 +153,7 @@ function renderSettings() {
     </div>
     <div class="h2">Palabras y repasos</div>
     <div class="card set-group">
+      <a class="btn block" href="#revset" style="margin-top:12px">Ajustes de repaso (dificultad, memoria, límites)</a>
       <label class="lbl">Palabras nuevas de la biblioteca al día · <span id="nV">${S.newPerDay}</span></label><input type="range" id="sNew" min="0" max="50" step="1" value="${S.newPerDay}" style="width:100%">
       <label class="lbl">Qué entra en tus palabras nuevas</label>
       ${Object.keys(LIB_CATS).map(c => `<label class="switch"><span>${esc(LIB_CATS[c].name)} <span class="muted">· ${LIB.filter(x => x.cat === c).length}</span></span><input type="checkbox" data-mix="${c}" ${S.mix[c] ? 'checked' : ''}></label>`).join('')}
@@ -172,7 +170,7 @@ function renderSettings() {
       <label class="lbl">Tema</label><select class="select" id="sTheme"><option value="auto">Automático (como el móvil)</option><option value="light">Gris claro</option><option value="dark">Oscuro, para leer de noche</option></select>
       <label class="lbl">Letra de los textos</label><select class="select" id="sFont"><option value="serif">Clásica (con remates)</option><option value="sans">Moderna (sin remates)</option></select>
       <label class="lbl">Tamaño de la interfaz</label><select class="select" id="sUi"><option value="small">Pequeño</option><option value="normal">Normal</option><option value="large">Grande</option></select>
-      <label class="lbl">Pestaña al abrir la app</label><select class="select" id="sStart"><option value="home">Hoy</option><option value="read">Leer</option><option value="listen">Escuchar</option><option value="words">Palabras</option><option value="mine">Mío</option></select>
+      <label class="lbl">Pestaña al abrir la app</label><select class="select" id="sStart"><option value="home">Hoy</option><option value="read">Leer</option><option value="words">Palabras</option><option value="mine">Cuaderno</option></select>
     </div>
     <div class="h2">Mis datos</div>
     <div class="card set-group">

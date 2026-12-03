@@ -3,7 +3,7 @@
    Fluent 6 · núcleo: utilidades, estado, tema, voz, biblioteca,
    repetición espaciada (FSRS), estadísticas y navegación
    ========================================================== */
-const VERSION = '9.1.0';
+const VERSION = '10.0.0';
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -38,10 +38,14 @@ const DEFAULT_SETTINGS = {
   newPerDay: 10, newNotesPerDay: 20, voice: '', rate: 1, theme: 'auto', readSize: 19, name: 'Iker', accent: 'blue', font: 'serif', uiSize: 'normal',
   cardFront: 'en', autoplay: true, exLen: 10, showEs: true, startTab: 'home', guardianKey: '', autoKnown: true,
   mix: { word: true, phrasal: true, idiom: true, convo: true, colloc: true, linker: true, false: true, legal: true, business: true, chunk: true, slang: true, ukus: true },
-  topics: ['news', 'opinion', 'law', 'business', 'sport', 'culture', 'science', 'society'], sessionLen: 'long'
+  topics: ['news', 'opinion', 'law', 'business', 'sport', 'culture', 'science', 'society'], sessionLen: 'long',
+  /* repasos (ver review.js) */
+  revPreset: 'hard', revDifficulty: 'hard', revRetention: 0.92, revMax: 0, revOrder: 'hardest', revStrict: false, revNoEasy: true, revAutoGrade: false, revTimer: 0, revRepeat: 3, revHardAgain: true,
+  revFormats: { type: true, cloze: true, def: true, audio: true, say: true }, revCats: {}, revLists: []
 };
 let S = Object.assign({}, DEFAULT_SETTINGS, store.get('settings', {}));
 S.mix = Object.assign({}, DEFAULT_SETTINGS.mix, S.mix || {});
+S.revFormats = Object.assign({}, DEFAULT_SETTINGS.revFormats, S.revFormats || {});
 if (S.rate < 0.5 || S.rate > 1.6) S.rate = 1;
 let NOTES = store.get('notes', []);
 let HISTORY = store.get('history', []);
@@ -229,7 +233,7 @@ function fsrsApply(s, g) {
   s.S = Math.max(0.1, s.S);
   s.last = now; s.upd = now;
   if (r === 1) { s.lapses = (s.lapses || 0) + 1; s.reps = 0; s.ivl = 0; s.due = now + 10 * 60000; }
-  else { s.reps = (s.reps || 0) + 1; s.ivl = Math.max(1, Math.round(s.S)); const d = new Date(); d.setHours(4, 0, 0, 0); s.due = d.getTime() + s.ivl * DAY; }
+  else { s.reps = (s.reps || 0) + 1; const R = Math.min(0.99, Math.max(0.7, S.revRetention || 0.9)); s.ivl = Math.max(1, Math.round(s.S * 81 / 19 * (Math.pow(R, -2) - 1))); const d = new Date(); d.setHours(4, 0, 0, 0); s.due = d.getTime() + s.ivl * DAY; }
   return s;
 }
 const ivlLabel = s => s.ivl === 0 ? '10 min' : s.ivl < 30 ? s.ivl + ' d' : s.ivl < 365 ? Math.round(s.ivl / 30) + ' mes' : (s.ivl / 365).toFixed(1) + ' años';
@@ -256,7 +260,7 @@ function grade(n, g) {
   fsrsApply(n.srs, g);
   if (n.lib) saveLearn(); else saveNotes();
 }
-function dueCards() { const now = Date.now(); return dueNotes().concat(LIB.filter(x => x.srs && x.srs.due <= now)); }
+function dueCards() { const now = Date.now(); const l = dueNotes().concat(LIB.filter(x => x.srs && x.srs.due <= now)); return typeof revShape === 'function' ? revShape(l) : l; }
 function updateBadge() { const n = dueCards().length; const b = $('#dueBadge'); if (!b) return; b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hidden', !n); }
 
 /* ---------- frases de toda la app (para ejemplos y ejercicios) ---------- */
@@ -302,7 +306,11 @@ function renderStreak() { const el = $('#streakNum'); if (el) el.textContent = s
    ========================================================== */
 const ROUTES = {};          // nombre -> { fn, tab, title }
 const STOPPERS = [];        // funciones que paran audio o temporizadores al cambiar de pantalla
-const TABS = ['home', 'read', 'listen', 'words', 'ls', 'mine'];
+const TABS = ['home', 'read', 'words', 'ls', 'mine'];
+/* datos de la antigua pestaña Escuchar: se conservan para no perderlos al sincronizar */
+let READER_START_MODE = null;
+let VIDEOS = store.get('videos', []);
+let PODS = store.get('pods', []);
 function addRoute(name, fn, tab, title) { ROUTES[name] = { fn, tab, title }; }
 let currentTab = 'home';
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
@@ -312,7 +320,7 @@ function route() {
   TTS.stop();
   $('#view').onclick = null;
   if ($('#sheet') && !$('#sheet').classList.contains('hidden')) closeSheet();
-  const h = decodeURIComponent(location.hash.slice(1) || S.startTab || 'home');
+  const h = decodeURIComponent(location.hash.slice(1) || (TABS.includes(S.startTab) ? S.startTab : 'home'));
   const [view, ...rest] = h.split('/');
   const arg = rest.join('/');
   const r = ROUTES[view] || ROUTES.home;
@@ -320,7 +328,7 @@ function route() {
   if (isRoot && view !== 'home' && typeof HOME_SESSION !== 'undefined') HOME_SESSION = false;
   document.body.classList.toggle('root', isRoot);
   document.body.dataset.tab = isRoot ? view : '';
-  const TAB_NAMES = { home: 'Hoy', read: 'Leer', listen: 'Escuchar', words: 'Palabras', ls: 'Examen', mine: 'Mío' };
+  const TAB_NAMES = { home: 'Hoy', read: 'Leer', words: 'Palabras', ls: 'Examen', mine: 'Cuaderno' };
   $('#backLbl').textContent = TAB_NAMES[r.tab] || 'Volver';
   const rp = $('#readProg'); if (rp) rp.style.width = '0';
   currentTab = r.tab || currentTab;

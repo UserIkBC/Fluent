@@ -284,18 +284,25 @@ function rowClicks(rerender) {
 }
 
 /* ---------- pantalla Mío ---------- */
-let mineState = { tab: 'words', q: '', cat: 'all', mk: 'all', sort: 'new' };
+let mineState = { tab: 'fav', q: '', cat: 'all', mk: 'all', sort: 'new' };
 function renderMine(arg) {
   if (arg) mineState.tab = arg;
   const t = mineState.tab;
   $('#view').innerHTML = `
-    <div class="row"><div class="h1 grow">Mío</div><span class="muted" id="syncMini" style="font-size:12px"></span></div>
-    <div class="row wrap" style="gap:6px;margin:-4px 0 12px"><a class="btn small" href="#progress">${ico('chart', 14)} Progreso</a><a class="btn small" href="#history">Leídos</a><a class="btn small" href="#texts">Mis textos</a><a class="btn small" href="#videos">Mis vídeos</a><a class="btn small" href="#settings">${ico('gear', 14)} Ajustes</a></div>
-    <div class="seg">${[['words', 'Palabras'], ['lists', 'Listas'], ['nb', 'Cuaderno'], ['marks', 'Marcas']].map(([k, v]) => `<button class="${t === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}</div>
+    <div class="row"><div class="h1 grow">Mi cuaderno</div><span class="muted" id="syncMini" style="font-size:12px"></span></div>
+    <div class="row wrap" style="gap:6px;margin:-4px 0 12px"><a class="btn small" href="#progress">${ico('chart', 14)} Progreso</a><a class="btn small" href="#history">Leídos</a><a class="btn small" href="#texts">Mis textos</a><a class="btn small" href="#settings">${ico('gear', 14)} Ajustes</a></div>
+    <div class="seg">${[['fav', 'Favoritas'], ['words', 'Palabras'], ['lists', 'Listas'], ['nb', 'Notas'], ['marks', 'Marcas']].map(([k, v]) => `<button class="${t === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}</div>
     <div id="mineBody"></div>`;
   $$('.seg button').forEach(b => b.onclick = () => { history.replaceState(null, '', '#mine/' + b.dataset.tab); mineState.tab = b.dataset.tab; renderMine(); });
   if (window.syncLabel) $('#syncMini').textContent = syncLabel();
-  ({ words: mineWords, lists: mineLists, nb: mineNB, marks: mineMarks })[t]();
+  ({ fav: mineFav, words: mineWords, lists: mineLists, nb: mineNB, marks: mineMarks })[t]();
+}
+function mineFav() {
+  const box = $('#mineBody'); const items = setItems('fav');
+  box.innerHTML = items.length
+    ? `<p class="sub" style="margin:4px 0 10px">${items.length} ${items.length === 1 ? 'palabra favorita' : 'palabras favoritas'}</p><div class="card">${items.map(anyRow).join('')}</div>${items.length >= 2 ? `<div class="row wrap" style="margin-top:12px"><a class="btn grow" href="#ex/vocab/set:fav">Test</a><a class="btn grow" href="#ex/review/set:fav">Tarjetas</a></div>` : ''}`
+    : `<div class="card pad empty">Aquí van tus palabras favoritas.<br><br>Toca la estrella en cualquier palabra, o márcala como favorita al guardarla con el botón +.</div>`;
+  $('#view').onclick = rowClicks(mineFav);
 }
 function mineWords() {
   const box = $('#mineBody');
@@ -305,7 +312,7 @@ function mineWords() {
     <div class="search">${IC.search}<input class="input" id="nq" type="search" placeholder="Buscar en mis palabras…" value="${esc(mineState.q)}"></div>
     <div class="chips" id="catChips"><button class="chip ${mineState.cat === 'all' ? 'active' : ''}" data-c="all">Todas</button>${Object.entries(NOTE_CATS).filter(([k]) => counts[k]).map(([k, v]) => `<button class="chip ${mineState.cat === k ? 'active' : ''}" data-c="${k}">${v} · ${counts[k]}</button>`).join('')}</div>
     <div class="row wrap" style="margin-bottom:10px">
-      <select class="select" id="nmk" style="width:auto;padding:8px 10px;font-size:14px"><option value="all">Todas las marcas</option><option value="fav">★ Favoritas</option><option value="unknown">✗ No me la sé</option><option value="hard">! Difíciles</option><option value="known">✓ Me la sé</option>${LABELS.map(L => `<option value="label:${L.id}">${esc(L.name)}</option>`).join('')}</select>
+      <select class="select" id="nmk" style="width:auto;padding:8px 10px;font-size:14px"><option value="all">Todas las marcas</option><option value="todo">Sin traducción (por completar)</option><option value="fav">★ Favoritas</option><option value="unknown">✗ No me la sé</option><option value="hard">! Difíciles</option><option value="known">✓ Me la sé</option>${LABELS.map(L => `<option value="label:${L.id}">${esc(L.name)}</option>`).join('')}</select>
       <select class="select" id="nsort" style="width:auto;padding:8px 10px;font-size:14px"><option value="new">Más recientes</option><option value="az">A-Z</option><option value="hard">Las que más fallo</option></select>
     </div>
     <div id="notesList"></div>
@@ -331,6 +338,7 @@ function mineWords() {
 }
 function matchMark(id, f) {
   const m = mark(id);
+  if (f === 'todo') { const x = itemById(id); return !!x && !x.es; }
   if (f === 'fav') return !!m.fav; if (f === 'hard') return !!m.hard;
   if (f === 'known' || f === 'unknown') return m.st === f;
   if (f.startsWith('label:')) return (m.labels || []).includes(f.slice(6));
@@ -444,8 +452,45 @@ function renderSet(key) {
   $('#view').onclick = rowClicks(() => renderSet(key));
 }
 
-addRoute('mine', renderMine, 'mine', 'Mío');
-addRoute('notes', renderMine, 'mine', 'Mío');
+addRoute('mine', renderMine, 'mine', 'Cuaderno');
+addRoute('notes', renderMine, 'mine', 'Cuaderno');
 addRoute('list', renderList, 'mine', 'Mis listas');
-addRoute('nb', renderNB, 'mine', 'Cuaderno');
+addRoute('nb', renderNB, 'mine', 'Notas');
 addRoute('set', renderSet, 'mine', 'Marcas');
+
+
+/* ---------- captura rápida (botón +) ---------- */
+function openQuickAdd() {
+  let favOn = false, dirty = false; const selLists = [];
+  $('#backdrop').addEventListener('click', () => { if (dirty) setTimeout(refreshMine, 300); }, { once: true });
+  openSheet(`
+    <h3>Guardar palabra</h3>
+    <input class="input" id="qTerm" placeholder="Palabra, expresión o frase en inglés" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <input class="input" id="qEs" placeholder="Significado en español (opcional)" autocomplete="off" style="margin-top:8px">
+    <textarea class="textarea" id="qEx" style="min-height:56px;margin-top:8px" placeholder="Frase donde la oíste o leíste (opcional)"></textarea>
+    <div class="row wrap" style="gap:6px;margin-top:10px"><button class="chip" id="qFav" type="button">★ Favorita</button>${LISTS.map(L => `<button class="chip" data-ql="${esc(L.id)}" type="button">${esc(L.name)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:14px;gap:8px"><button class="btn grow" id="qMore" type="button">Más campos</button><button class="btn grow" id="qAgain" type="button">Guardar y otra</button><button class="btn primary grow" id="qSave" type="button">Guardar</button></div>`, () => {
+    setTimeout(() => $('#qTerm') && $('#qTerm').focus(), 250);
+    $('#qFav').onclick = e => { favOn = !favOn; e.currentTarget.classList.toggle('active', favOn); };
+    $$('[data-ql]').forEach(b => b.onclick = () => { const id = b.dataset.ql, i = selLists.indexOf(id); if (i >= 0) selLists.splice(i, 1); else selLists.push(id); b.classList.toggle('active', i < 0); });
+    const save = keepOpen => {
+      const term = $('#qTerm').value.trim(); if (!term) { toast('Escribe la palabra'); return; }
+      if (NOTES.some(x => norm(x.term) === norm(term))) { toast('Ya la tienes en tu cuaderno'); return; }
+      const id = uid();
+      NOTES.unshift({ id, term, cat: 'word', es: $('#qEs').value.trim(), def: '', ex: $('#qEx').value.trim(), exs: '', syn: '', ant: '', pron: '', note: '', src: '', srcId: '', created: Date.now(), srs: newSrs() });
+      saveNotes(); bump('saved');
+      if (favOn) setMark(id, { fav: true });
+      selLists.forEach(lid => toggleInList(lid, id));
+      if (typeof PHR_INDEX !== 'undefined') PHR_INDEX = null;
+      if (keepOpen) {
+        dirty = true; favOn = false; $('#qFav').classList.remove('active'); selLists.length = 0; $$('[data-ql]').forEach(x => x.classList.remove('active'));
+        $('#qTerm').value = ''; $('#qEs').value = ''; $('#qEx').value = ''; $('#qTerm').focus(); toast('Guardada. Siguiente');
+      } else { closeSheet(); toast('Guardada en tu cuaderno'); setTimeout(refreshMine, 60); }
+    };
+    $('#qSave').onclick = () => save(false);
+    $('#qAgain').onclick = () => save(true);
+    $('#qTerm').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#qEs').focus(); } });
+    $('#qMore').onclick = () => { const d = { term: $('#qTerm').value.trim(), es: $('#qEs').value.trim(), ex: $('#qEx').value.trim() }; closeSheet(); setTimeout(() => openNoteEditor(d), 320); };
+  });
+}
+window.addEventListener('DOMContentLoaded', () => { const f = $('#fab'); if (f) { f.innerHTML = IC.plus; f.onclick = () => openQuickAdd(); } });

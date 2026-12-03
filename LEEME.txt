@@ -1,4 +1,4 @@
-FLUENT · APP PARA APRENDER INGLÉS (versión 9)
+FLUENT · APP PARA APRENDER INGLÉS (versión 10)
 
 PROBARLA EN EL ORDENADOR
 Haz doble clic en index.html. Para verla con tamaño de iPhone, pulsa F12 y luego Ctrl+Shift+M.
@@ -26,3 +26,13 @@ VERSION 9.1 · Linguaskill
 - Las palabras que toques en los textos tras corregir también se añaden a esa lista.
 - En el hub de Examen, «Mi vocabulario del examen» abre la lista (Test, Tarjetas y repasos).
 - Más ejercicios de C1: tools/src/*.txt se compilan con «node tools/build_ls.js» a content/ls/more_*.js.
+
+VERSION 10.0 · Repasos exigentes y Cuaderno
+- Se quita la pestaña Escuchar (se conservan los datos antiguos de podcasts y vídeos para no perderlos al sincronizar).
+- review.js: ajustes de repaso. Cuatro niveles (Suave, Normal, Exigente, Sin piedad) y todo ajustable a mano:
+  formatos de pregunta (escribir, hueco, definición, audio, decirla), ortografía estricta, quitar el botón Fácil,
+  lo difícil vuelve a salir, corrección automática, tiempo por tarjeta, memoria objetivo (retención de FSRS),
+  máximo diario, orden, tipos de palabra y listas que entran. Se abre en Palabras > Ajustes de repaso.
+- La pestaña Mío pasa a ser Cuaderno, con Favoritas, Palabras, Listas, Notas y Marcas.
+- Botón + en las pestañas principales para guardar una palabra en 2 segundos (con favorita y lista).
+- Filtro «Sin traducción» en Palabras para completar las que guardaste rápido.
